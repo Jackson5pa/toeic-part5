@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOEIC Part 5 무한 양치기</title>
+  <!-- CSV 파싱 라이브러리 (구글 시트 데이터 안전하게 읽기용) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --correct: #16a34a;
+      --correct-bg: #dcfce7;
+      --wrong: #dc2626;
+      --wrong-bg: #fee2e2;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0 16px;
+    }
+    header h1 {
+      font-size: 1.2rem;
+      margin: 0;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .badge-count {
+      background: #e0e7ff;
+      color: var(--primary-dark);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
+    /* 선택 칩 UI */
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* 버튼 */
+    .btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-primary { background: var(--primary); color: #fff; margin-bottom: 10px; }
+    .btn-wrong { background: #fff1f2; color: var(--wrong); border: 1px solid #fecdd3; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+
+    /* 문제 풀이 화면 */
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .tags span {
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+      color: #334155;
+    }
+    .question-text {
+      font-size: 1.12rem;
+      font-weight: 600;
+      line-height: 1.65;
+      margin: 14px 0 20px;
+      word-break: keep-all;
+    }
+
+    .options { display: flex; flex-direction: column; gap: 10px; }
+    .option-btn {
+      display: flex;
+      align-items: center;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .option-label {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+    .option-btn.correct {
+      border-color: var(--correct);
+      background: var(--correct-bg);
+      color: #14532d;
+      font-weight: 700;
+    }
+    .option-btn.correct .option-label { background: var(--correct); color: #fff; }
+    .option-btn.wrong {
+      border-color: var(--wrong);
+      background: var(--wrong-bg);
+      color: #7f1d1d;
+    }
+    .option-btn.wrong .option-label { background: var(--wrong); color: #fff; }
+
+    /* 해설 영역 */
+    .explanation-box {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px dashed var(--border);
+      display: none;
+    }
+    .explanation-box.show { display: block; }
+    .sub-tag {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .translation {
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+    .explanation-detail {
+      font-size: 0.94rem;
+      white-space: pre-line;
+      color: #1e293b;
+      line-height: 1.65;
+    }
+
+    .hidden { display: none !important; }
+    .loader { text-align: center; padding: 60px 20px; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1 onclick="goHome()" style="cursor:pointer;">TOEIC Part 5 양치기</h1>
+    <span id="total-db-badge" class="badge-count">로딩 중...</span>
+  </header>
+
+  <!-- 로딩 화면 -->
+  <div id="loading-view" class="loader">
+    구글 시트에서 문제 데이터를 불러오는 중입니다...
+  </div>
+
+  <!-- 1. 메인 설정 화면 -->
+  <div id="home-view" class="hidden">
+    <div class="card">
+      <p class="section-title">1. 목표 점수대 선택</p>
+      <div class="chip-group" id="level-chips">
+        <button class="chip active" data-val="ALL">전체</button>
+        <button class="chip" data-val="600">600점대</button>
+        <button class="chip" data-val="700">700점대</button>
+        <button class="chip" data-val="800">800점대</button>
+      </div>
+
+      <p class="section-title">2. 문법 / 어휘 유형 선택</p>
+      <div class="chip-group" id="category-chips">
+        <button class="chip active" data-val="ALL">전체 유형</button>
+        <button class="chip" data-val="품사">품사</button>
+        <button class="chip" data-val="동사·시제·태">동사·시제·태</button>
+        <button class="chip" data-val="준동사">준동사</button>
+        <button class="chip" data-val="접속사·전치사·관계사">접속사·전치사·관계사</button>
+        <button class="chip" data-val="어휘 (동사·명사)">어휘 (동사·명사)</button>
+        <button class="chip" data-val="어휘 (형용사·부사)">어휘 (형용사·부사)</button>
+        <button class="chip" data-val="비교·특수구문">비교·특수구문</button>
+      </div>
+
+      <p id="filtered-count-text" style="font-size:0.88rem; color:var(--primary); font-weight:700; margin:0 0 14px;">
+        선택된 조건 문제: 0문제
+      </p>
+
+      <button class="btn btn-primary" onclick="startQuiz('normal')">무한 랜덤 양치기 시작</button>
+      <button class="btn btn-wrong" onclick="startQuiz('wrong')">
+        오답노트 집중 복습 (<span id="wrong-count">0</span>문제)
+      </button>
+    </div>
+
+    <div style="text-align:center; margin-top:8px;">
+      <button onclick="resetWrongNotes()" style="background:none; border:none; color:var(--muted); font-size:0.8rem; text-decoration:underline; cursor:pointer;">
+        오답노트 기록 초기화
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 문제 풀이 화면 -->
+  <div id="quiz-view" class="hidden">
+    <div class="card">
+      <div class="quiz-meta">
+        <div class="tags">
+          <span id="q-level">700점대</span>
+          <span id="q-category">품사</span>
+        </div>
+        <span id="q-progress">1 / 50</span>
+      </div>
+
+      <div id="q-text" class="question-text"></div>
+
+      <div class="options" id="options-container"></div>
+
+      <!-- 정답 클릭 후 나타나는 해설 -->
+      <div id="explanation-box" class="explanation-box">
+        <span id="q-sub-category" class="sub-tag"></span>
+        <div id="q-translation" class="translation"></div>
+        <div id="q-explanation" class="explanation-detail"></div>
+
+        <div style="margin-top:18px; display:flex; gap:8px;">
+          <button class="btn btn-outline" style="flex:1;" onclick="goHome()">목록으로</button>
+          <button class="btn btn-primary" style="flex:2; margin:0;" onclick="nextQuestion()">다음 문제 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ▼▼▼ 1단계에서 복사한 구글 시트 '웹에 게시(CSV)' 주소를 아래 따옴표 안에 붙여넣으세요! ▼▼▼
+  const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSljsi_W4WGqIXBfVG5wzjUeMp2zFNtALewAde6LNIENwGOEIP7hV09TAMuLAFPNULYcSUDrnH3JQyK/pub?gid=0&single=true&output=csv";
+
+  let allQuestions = [];
+  let currentPool = [];
+  let currentIndex = 0;
+  let currentMode = "normal";
+  let selectedLevel = "ALL";
+  let selectedCategory = "ALL";
+  let answered = false;
+
+  // 브라우저에 저장된 오답 ID 목록 불러오기
+  let wrongIds = new Set(JSON.parse(localStorage.getItem("toeic_p5_wrong_ids") || "[]"));
+
+  function saveWrongIds() {
+    localStorage.setItem("toeic_p5_wrong_ids", JSON.stringify([...wrongIds]));
+    document.getElementById("wrong-count").textContent = wrongIds.size;
+  }
+
+  // 초기 데이터 로드
+  window.addEventListener("DOMContentLoaded", () => {
+    setupChips("level-chips", (val) => { selectedLevel = val; updateFilteredCount(); });
+    setupChips("category-chips", (val) => { selectedCategory = val; updateFilteredCount(); });
+    saveWrongIds();
+
+    Papa.parse(SHEET_CSV_URL, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function(results) {
+        allQuestions = results.data.filter(row => row.id && row.question && row.answer);
+        document.getElementById("total-db-badge").textContent = `총 ${allQuestions.length}문제`;
+        document.getElementById("loading-view").classList.add("hidden");
+        document.getElementById("home-view").classList.remove("hidden");
+        updateFilteredCount();
+      },
+      error: function(err) {
+        document.getElementById("loading-view").innerHTML =
+          "데이터를 불러오지 못했습니다.<br>구글 시트 '웹에 게시(CSV)' 주소가 올바른지 확인해 주세요.";
+      }
+    });
+  });
+
+  function setupChips(containerId, onChange) {
+    const container = document.getElementById(containerId);
+    container.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        container.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        onChange(btn.dataset.val);
+      });
+    });
+  }
+
+  function getFilteredQuestions() {
+    return allQuestions.filter(q => {
+      const matchLevel = selectedLevel === "ALL" || String(q.level).trim() === selectedLevel;
+      const matchCat = selectedCategory === "ALL" || String(q.category).trim() === selectedCategory;
+      return matchLevel && matchCat;
+    });
+  }
+
+  function updateFilteredCount() {
+    const count = getFilteredQuestions().length;
+    document.getElementById("filtered-count-text").textContent = `선택된 조건 문제: ${count}문제`;
+  }
+
+  function shuffle(array) {
+    const arr = [...array];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function startQuiz(mode) {
+    currentMode = mode;
+    if (mode === "normal") {
+      const filtered = getFilteredQuestions();
+      if (filtered.length === 0) {
+        alert("선택한 조건에 해당하는 문제가 없습니다.");
+        return;
+      }
+      currentPool = shuffle(filtered);
+    } else {
+      const wrongList = allQuestions.filter(q => wrongIds.has(q.id));
+      if (wrongList.length === 0) {
+        alert("현재 오답노트에 저장된 문제가 없습니다!");
+        return;
+      }
+      currentPool = shuffle(wrongList);
+    }
+
+    currentIndex = 0;
+    document.getElementById("home-view").classList.add("hidden");
+    document.getElementById("quiz-view").classList.remove("hidden");
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    answered = false;
+    const q = currentPool[currentIndex];
+    document.getElementById("q-level").textContent = `${q.level}점대`;
+    document.getElementById("q-category").textContent = q.category;
+    document.getElementById("q-progress").textContent = `${currentIndex + 1} / ${currentPool.length}`;
+    document.getElementById("q-text").textContent = q.question;
+
+    const expBox = document.getElementById("explanation-box");
+    expBox.classList.remove("show");
+
+    const optionsContainer = document.getElementById("options-container");
+    optionsContainer.innerHTML = "";
+
+    const opts = [
+      { key: "A", text: q.option_a },
+      { key: "B", text: q.option_b },
+      { key: "C", text: q.option_c },
+      { key: "D", text: q.option_d }
+    ];
+
+    opts.forEach(opt => {
+      const btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.dataset.key = opt.key;
+      btn.innerHTML = `<span class="option-label">${opt.key}</span><span>${opt.text}</span>`;
+      btn.onclick = () => checkAnswer(opt.key);
+      optionsContainer.appendChild(btn);
+    });
+  }
+
+  function checkAnswer(selectedKey) {
+    if (answered) return;
+    answered = true;
+
+    const q = currentPool[currentIndex];
+    const correctKey = String(q.answer).trim().toUpperCase();
+    const isCorrect = selectedKey === correctKey;
+
+    document.querySelectorAll(".option-btn").forEach(btn => {
+      const key = btn.dataset.key;
+      if (key === correctKey) btn.classList.add("correct");
+      else if (key === selectedKey && !isCorrect) btn.classList.add("wrong");
+    });
+
+    // 오답노트 자동 업데이트
+    if (!isCorrect) {
+      wrongIds.add(q.id);
+    } else if (currentMode === "wrong") {
+      // 오답 복습 모드에서 맞히면 오답노트에서 자동 졸업
+      wrongIds.delete(q.id);
+    }
+    saveWrongIds();
+
+    // 해설 표시
+    document.getElementById("q-sub-category").textContent = `${q.id} · ${q.sub_category || q.category}`;
+    document.getElementById("q-translation").textContent = `해석: ${q.translation}`;
+    document.getElementById("q-explanation").textContent = q.explanation;
+    document.getElementById("explanation-box").classList.add("show");
+  }
+
+  function nextQuestion() {
+    currentIndex++;
+    if (currentIndex >= currentPool.length) {
+      // 한 바퀴 다 돌면 다시 셔플해서 무한 반복
+      alert("한 바퀴를 완료했습니다! 문제를 다시 섞어서 계속 진행합니다.");
+      currentPool = shuffle(currentPool);
+      currentIndex = 0;
+    }
+    renderQuestion();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goHome() {
+    document.getElementById("quiz-view").classList.add("hidden");
+    document.getElementById("home-view").classList.remove("hidden");
+    updateFilteredCount();
+  }
+
+  function resetWrongNotes() {
+    if (confirm("저장된 오답노트 기록을 모두 초기화할까요?")) {
+      wrongIds.clear();
+      saveWrongIds();
+    }
+  }
+</script>
+</body>
+</html>
