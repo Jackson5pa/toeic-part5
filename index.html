@@ -210,9 +210,17 @@
     }
     .explanation-detail {
       font-size: 0.94rem;
-      white-space: pre-line;
       color: #1e293b;
       line-height: 1.65;
+    }
+    .exp-item {
+      margin-bottom: 10px;
+    }
+    .exp-tag {
+      display: inline-block;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-right: 4px;
     }
 
     .hidden { display: none !important; }
@@ -460,7 +468,12 @@
     // 해설 표시
     document.getElementById("q-sub-category").textContent = `${q.id} · ${q.sub_category || q.category}`;
     document.getElementById("q-translation").textContent = `해석: ${q.translation}`;
-    document.getElementById("q-explanation").textContent = q.explanation;
+        // [문장 구조], [정답 근거], [오답 소거], [핵심 어휘] 태그 앞에서 자동 줄바꿈 및 강조 처리
+    const formattedExp = String(q.explanation || "")
+      .replace(/\s*\[(문장 구조|구조|정답 근거|정답|오답 소거|오답|핵심 어휘|어휘)\]\s*/g, '<div class="exp-item"><span class="exp-tag">[$1]</span> ')
+      .replace(/^<div class="exp-item">/, '<div class="exp-item">');
+    document.getElementById("q-explanation").innerHTML = formattedExp;
+
     document.getElementById("explanation-box").classList.add("show");
   }
 
